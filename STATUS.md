@@ -762,3 +762,113 @@ Date.now()        = 1796542117452
 - 未读取、打印、复制或回传 token、auth.json、cookies 或密钥。
 - 本文档单独提交后会再触发一次 Pages 构建；HTML/CSS/JS 资源 SHA-256 仍与上表一致，站点资源版本仍是 `3a2f9c1`。
 - 真实 2026-12-19 08:30 开考时刻与真实日切未等待，日切/开考为假时钟临时副本模拟，已在上述方法中注明，不声称已在真实时刻验证。
+
+---
+
+## 精确值补丁
+
+日期：2026-12-06 15:35（北京时间）。执行模型：`opencode-go/deepseek-v4.1-flash`。执行环境：本机 `/workspace/kaoyan-countdown/`。
+
+起点 `a56b9da`。改前核对本地与公网 `styles.css` 逐字节一致：第 1 项 `margin-top` 已是 `24px`，第 2 项页脚已是 `var(--ink-soft)` 且 `--ink-soft: #B4AFA6`，两项均保持不回退；仅第 3 项将 `.days` 的 `8.75rem` 改为 `9rem`。提交 `5eb8042`，已推送 `origin main`；GitHub Pages 对应该提交的构建状态为 `built`。
+
+### 公网 CSS 原文（带缓存破坏参数重新拉取）
+
+1）`.day-label-wrap` 的 `margin-top`：
+
+```css
+.day-label-wrap {
+  display: block;
+  margin-top: 24px;
+  line-height: 1;
+}
+```
+
+2）页脚「当前北京时间」次级色：
+
+```css
+.live-now {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px !important;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.live-now time {
+  color: var(--ink-soft);
+}
+```
+
+根变量原文为 `--ink-soft: #B4AFA6;`。浏览器计算值 `.live-now` 与 `.live-now time` 均为 `rgb(180, 175, 166)`，即 `#B4AFA6`。朱砂 `--cinnabar: #C65F45` 仍只用于「天」字与当前时间小点。
+
+3）`.days` 字号：
+
+```css
+.days {
+  position: relative;
+  width: 2ch;
+  height: 1em;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: clamp(9rem, 16vw, 13rem);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  line-height: 1;
+}
+```
+
+### 公网 main.js 复核
+
+- 生产目标仍为 `var TARGET = new Date("2026-12-19T08:30:00+08:00");`。
+- `scheduleTick()` 仍存在，`var delay = 1000 - (now % 1000);`，随后 `setTimeout(..., delay + 10)`；未回到 250ms `setInterval`。
+- `visibilitychange` 与 `pageshow` 均先 `render(true)` 再 `scheduleTick()`，立即按 `Date.now()` 校准。
+- 无 `setInterval`、无 demo/DEMO 演示开关、无外网 CDN/外部脚本；浏览器请求监听仅本站资源。
+- 本地与公网 `main.js` SHA-256 均为 `2e34f58c1218347e08cf719fdd6e05d1b1f7d6ac9c366faf6f08fd94a4a2dcbb`；本地与公网 `styles.css` SHA-256 均为 `bef62f577580908f32160e8aef4555a462193f01969b455b3d68708081af9cf2`。
+
+### 390 / 320 视口验证（公网页面）
+
+headless Chrome 156，deviceScaleFactor=1，动画稳定后读取：
+
+- 390×844：`scrollWidth 390 = innerWidth 390`；`.days` font-size `144px`，容器实际宽 `164.73px`，数字内容宽 `165px`，未撑破遮罩；时分秒仍为单行 flex 横排，未变 2×2。
+- 320×568：`scrollWidth 320 = innerWidth 320`；`.days` font-size `144px`，容器与数字宽度同上；无横向滚动、无叠压、无溢出。
+- 1440×900：`.days` font-size `208px`（clamp 上限 13rem），容器宽 `237.94px`，正常。
+
+### 截图
+
+公网页面截图保存在 `/workspace/kaoyan-countdown-shots/`：
+
+```text
+exact-live-desktop.png  （1440×900）
+exact-live-390.png      （390×844）
+exact-live-320.png      （320×568）
+```
+
+本地同条件截图另存为 `exact-desktop.png`、`exact-390.png`、`exact-320.png`。
+
+### 当前北京时间与剩余读数抽查
+
+同一轮公网读取：
+
+```text
+桌面 1440×900：当前北京时间 15:34:33，剩余 12 天 / 16:55:26
+390×844：      当前北京时间 15:34:35，剩余 12 天 / 16:55:24
+320×568：      当前北京时间 15:34:37，剩余 12 天 / 16:55:22
+```
+
+三档读数随时间连续递减，且与目标 `2026-12-19 08:30:00 +08:00` 的独立计算一致。
+
+### 日切与「已开考」临时副本
+
+只在 `/tmp/opencode/demo-rollover/` 与 `/tmp/opencode/demo-started/` 的副本中替换 `TARGET` 验证，未改生产文件：
+
+- 日切副本：天数由 `1` 变为 `0`，同时 `#day-label` 带 `is-sinking` 且 `animation-name: day-sink`。
+- 开考副本：标题「已开考」、`document.title = 已开考 · 2026 考研`、`body.is-started`、读数 `0 / 00:00:00`、aria-live「2026 年考研已开考。」，无负数。
+- 测后已确认生产 `main.js` 目标仍为 `2026-12-19T08:30:00+08:00`，无演示开关残留。
+
+### 结论与边界
+
+三项精确值均已出现在公网 `styles.css` 原文中，可交视觉审核复验。真实 2026-12-19 08:30 日切与开考时刻未等待，仍以临时副本模拟，不声称已在真实时刻验证。
