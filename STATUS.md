@@ -8,11 +8,13 @@
 - **仓库地址**：<https://github.com/zibi666/kaoyan-countdown>
 - **仓库可见性**：PUBLIC
 - **Pages 配置**：source = `main` 分支 / 仓库根目录（`/`），`build_type: legacy`，HTTPS enforced
-- **最终站点内容 commit**：`c08213952da0256f904fe6d5d4d2c59f802839db`
-- **Pages 构建**：build `1436745683`，`status: built`，commit `c08213952da0256f904fe6d5d4d2c59f802839db`
-- **构建时间**：created `2026-12-06T06:58:44Z` / updated `2026-12-06T06:59:00Z`，duration `16975ms`
+- **最终站点内容 commit**：`8bf029b5e648e315ac2e002456c0cacdef67c5eb`（工程验收补丁）
+- **Pages 构建**：build `1436781494`，`status: built`，commit `8bf029b5e648e315ac2e002456c0cacdef67c5eb`
+- **构建时间**：created `2026-12-06T07:15:26Z` / updated `2026-12-06T07:15:50Z`，duration `24897ms`
 
-本文档作为站点构建之后的说明文档提交；文档提交本身不改变任何站点资源。最新 `main` HEAD 以 `git log -1` 为准，线上站点资源仍由上述 `c082139` 决定。
+本文档作为站点构建之后的说明文档提交；文档提交本身不改变任何站点资源。最新 `main` HEAD 以 `git log -1` 为准，线上站点资源仍由上述 `8bf029b` 决定。
+
+> 说明：下文「公网复核」「倒计时正确性核验」「动效、日切与开考后核验」「布局与截图」「发布过程与工具」等章节为「静笃」改版当时（`c082139`）的历史记录；本次工程验收补丁的逐条核验见文末「工程验收补丁」。
 
 本任务由 OpenCode 模型 **opencode-go/deepseek-v4.1-flash** 完成。
 
@@ -320,5 +322,234 @@ match: true
 
 ## Commit 说明
 
-- `c082139` — feat: 「静笃」改版——单列宋体版式与数位遮罩走时（**最终站点内容 commit**，Pages build `1436745683` 已 built）
-- 本文档随后单独提交，不修改任何站点资源；站点内容仍由 `c082139` 决定。
+- `c082139` — feat: 「静笃」改版——单列宋体版式与数位遮罩走时（改版站点内容 commit，Pages build `1436745683` 已 built）
+- `8bf029b` — fix: 倒计时对齐整秒并补齐后台恢复校准（**本次工程验收补丁，最终站点内容 commit**，Pages build `1436781494` 已 built）
+- 本文档随后单独提交，不修改任何站点资源；站点内容仍由 `8bf029b` 决定。
+
+---
+
+# 工程验收补丁
+
+本任务由 OpenCode 模型 **opencode-go/deepseek-v4.1-flash** 完成。
+
+## 补丁内容
+
+- `main.js`：目标时刻行保持 `var TARGET = new Date("2026-12-19T08:30:00+08:00");` 不变；删除 `setInterval(..., 250)`，改为链式 `setTimeout`，按 `1000 - (Date.now() % 1000) + 10` 调度到下一整秒之后。
+- `main.js`：首次调用改为 `render(true)`，在入场动画开始前写入正确读数且不播放数位动画；新增 `pageshow` 监听，与 `visibilitychange` 一样在回到前台时用 `Date.now()` 立即重算并取消/重建整秒定时器。
+- `main.js`：日切创建新天数节点时保留 `id="day-value"`，让当前天数节点在过渡后仍可被稳定查询。
+- `index.html` / `styles.css`：增加 `is-booting` 首帧保护，首次 render 前隐藏数字区域（保留布局），render 完成后立即移除；避免网络较慢时先露出 `--` 或空槽。
+- 未加入雪、极光或 canvas；未改生产目标时刻，未改「静笃」布局、字体、配色、280ms 数位遮罩与 600ms 日切。
+
+**站点内容 commit**：`8bf029b5e648e315ac2e002456c0cacdef67c5eb`（`fix: 倒计时对齐整秒并补齐后台恢复校准`）
+
+---
+
+## 逐条核验（1–8）
+
+核验环境：Linux 容器，Google Chrome 156.0.8078.47 headless，Node.js v24.22.1 原生 WebSocket + CDP，公网 `https://zibi666.github.io/kaoyan-countdown/`。
+
+### 1. 目标时刻
+
+方法：公网拉取 `main.js` 后 grep 目标行，与本地第 12 行对照。
+
+```console
+$ curl -sL 'https://zibi666.github.io/kaoyan-countdown/main.js?cb=...' -o /tmp/opencode/public/main.js
+$ grep -n 'new Date("2026-12-19T08:30:00+08:00")' /tmp/opencode/public/main.js
+12:  var TARGET = new Date("2026-12-19T08:30:00+08:00");
+```
+
+结果：**通过**。公网与本地均保留带 `+08:00` 的绝对时刻；差值仍由 `TARGET_MS - Date.now()` 计算，未使用访客本地时区构造开考时刻。
+
+### 2. 整秒对齐与不再 250ms 轮询
+
+方法一：公网 `main.js` 搜索 `setInterval`。
+
+```console
+$ grep -n 'setInterval' /tmp/opencode/public/main.js
+NONE
+```
+
+方法二：在公网页面用 `MutationObserver` 记录秒个位每次稳定文本变化的时间戳，连续观察 6.2 秒。
+
+```text
+t=1796541387010  text=2  Date.now()%1000=10
+t=1796541388011  text=1  Date.now()%1000=11
+t=1796541389010  text=0  Date.now()%1000=10
+t=1796541390011  text=9  Date.now()%1000=11
+t=1796541391011  text=8  Date.now()%1000=11
+t=1796541392010  text=7  Date.now()%1000=10
+相邻间隔：1001 / 999 / 1001 / 1000 / 999 ms
+```
+
+结果：**通过**。变化间隔约 1000ms，每次都在整秒后约 10–11ms 触发，不再出现 250ms 乱跳；公网代码不含 `setInterval`。
+
+### 3. 后台切回前台立即校准（visibilitychange + pageshow）
+
+方法：CDP 在公网页面把 `document.hidden` 覆写为 `true` 并派发 `visibilitychange`，等待 3.2 秒（期间倒计时不更新），再恢复 `false` 并派发 `visibilitychange`；独立用 `Date.now()` 复算期望读数。随后用同样方式模拟 bfcache，只派发 `pageshow`（不派发 `visibilitychange`）。
+
+```text
+visibilitychange：
+  atHide      = 12 天 17:13:27，页脚 15:16:32
+  whileHidden = 12 天 17:13:27，页脚 15:16:32（3.2s 后仍是旧值）
+  atShow      = 12 天 17:13:24，页脚 15:16:35
+  now         = 1796541395450
+  expected    = 12 天 17:13:24
+  match       = true
+
+pageshow：
+  before = 12 天 17:13:24
+  stale  = 12 天 17:13:24（2.4s 后仍是旧值）
+  after  = 12 天 17:13:22
+  expected = 12 天 17:13:22
+  match  = true
+```
+
+结果：**通过**。回到前台或 `pageshow` 后直接按 `Date.now()` 重算，显示值从旧值跳到当前正确值（3 秒 / 2 秒），不是继续在旧值上逐秒减；随后重新对齐下一整秒。
+
+### 4. 刷新首屏不闪 0 / 00:00:00 / `--`
+
+方法：用 `Page.addScriptToEvaluateOnNewDocument` 在文档开始前安装采样，记录 `is-booting` 移除时刻、`first-paint`、首个 rAF 时的天数与时分秒；另一次运行在 700ms 后读取首屏稳定读数。
+
+```text
+is-booting 移除：performance.now() = 49.3ms
+first-paint：performance.now() = 60.0ms
+首个 rAF 采样：day = 12，time = 17:13:35，booting = false，clock visibility = visible
+700ms 后首屏读数：day = 12，time = 17:12:15
+```
+
+结果：**通过**。正确数字在 `first-paint` 之前写入，`is-booting` 在首帧前移除；采样中没有出现 `0`、`00:00:00` 或 `--` 再跳变。入场动画只是对已经写好的数字做淡入上移。
+
+### 5. 只动变化位（280ms）与日切（600ms）
+
+方法一（生产公网）：观察秒个位从 `1 → 0`，读取离开/进入数位的计算样式，并检查未变化的秒十位 `s0`。
+
+```text
+离开位：digit-out，0.28s，cubic-bezier(0.22, 1, 0.36, 1)
+进入位：digit-in， 0.28s，cubic-bezier(0.22, 1, 0.36, 1)
+槽位 overflow = hidden，过渡瞬间 children = 2
+同一拍 s0：children = 1，无 is-leaving / is-entering
+400ms 后秒个位：children = 1，动画类全部移除
+```
+
+方法二（日切模拟，临时副本）：复制站点到 `/tmp/opencode/daytest/`，仅把副本目标改为载入时 `Date.now() + 86400000 + 6000`，等整天数从 `1` 降到 `0`；生产文件与公网目标未改。
+
+```text
+进入天数：digit-in，0.6s
+离开天数：digit-out，0.6s
+天数容器 overflow = hidden
+「天」：day-sink，0.6s；150ms 时 translateY 约 +2.79px，随后恢复
+约 800ms 后：children = 1，is-entering / is-leaving 均消失，「天」transform = none
+过渡后稳定读数：0 天 23:59:59
+```
+
+结果：**通过**。只对变化数位做 280ms 遮罩替换，日切为 600ms 整块替换并让「天」字略沉。**真实 08:30 未等待，日切为临时副本模拟，不声称已在真实 08:30 验证。**
+
+### 6. `prefers-reduced-motion: reduce`
+
+方法：CDP `Emulation.setEmulatedMedia` 设置 `prefers-reduced-motion: reduce` 后重载公网页面，读取计算样式并连续 1.2 秒采样动画类。
+
+```text
+.title / .days / .time / .site-footer：
+  animation-name = none，duration = 0s，opacity = 1，transform = none
+1.2 秒内每 100ms 采样：
+  is-leaving = 0，is-entering = 0，is-sinking = 0
+```
+
+结果：**通过**。入场、数位、日切动画全部关闭，数字瞬间切换；首屏读数仍正确（12 天，17:13:20）。
+
+### 7. 无雪、无极光、无外网字体
+
+方法：对公网 `index.html` / `styles.css` / `main.js` 做不区分大小写 grep，并在页面检查 `canvas` 数量与资源请求。
+
+```console
+$ grep -RniE 'snow|aurora|canvas|飘雪|极光|fonts\.googleapis|@import|cdn\.' \
+    /tmp/opencode/public/index.html /tmp/opencode/public/styles.css /tmp/opencode/public/main.js
+NO_MATCH
+```
+
+```text
+document.querySelectorAll("canvas").length = 0
+performance resource entries：
+  https://zibi666.github.io/kaoyan-countdown/styles.css
+  https://zibi666.github.io/kaoyan-countdown/main.js
+link/script 引用：
+  ./favicon.svg、./styles.css、./main.js（全部同源相对路径）
+```
+
+结果：**通过**。无 snow / aurora / 飘雪 canvas / 极光装饰，无外网字体 CDN。
+
+### 8. 发布与公网资源
+
+方法：`git push origin main` 后轮询 `gh api repos/zibi666/kaoyan-countdown/pages/builds/latest` 至 `built`，再逐项 `curl` 公网资源并计算 SHA-256 与本地对比。
+
+```text
+Pages：
+  status = built
+  build  = 1436781494
+  commit = 8bf029b5e648e315ac2e002456c0cacdef67c5eb
+  created_at = 2026-12-06T07:15:26Z
+  updated_at = 2026-12-06T07:15:50Z
+  duration   = 24897ms
+  error      = null
+
+HTTP（带缓存破坏参数）：
+  /            200  text/html; charset=utf-8          2150 B
+  index.html   200  text/html; charset=utf-8          2150 B
+  styles.css   200  text/css; charset=utf-8           6530 B
+  main.js      200  application/javascript; charset=utf-8  9183 B
+  favicon.svg  200  image/svg+xml                      268 B
+  .nojekyll    200  application/octet-stream             0 B
+```
+
+| 文件 | 本地 / 公网 SHA-256 | 结果 |
+|---|---|---|
+| index.html | `80ba208cd14485bef5a862f6f9d0460eb3105593da56681f6b12d2566b57a745` | 一致 |
+| styles.css | `569590a6e3329103e1f88d523e349ca538ccf5486220b4a8fb325cbcec592ba2` | 一致 |
+| main.js | `2e34f58c1218347e08cf719fdd6e05d1b1f7d6ac9c366faf6f08fd94a4a2dcbb` | 一致 |
+| favicon.svg | `7dc9dccfb68274ebdf718e3bf5a3dbb2d70062806cb34e0d1ff78650584c724f` | 一致 |
+| .nojekyll | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | 一致（空文件） |
+
+结果：**通过**。同一仓库 `origin/main`，保留 `.nojekyll` 与相对路径；Pages 状态 `built`，公网资源与本地 SHA-256 一致。
+
+---
+
+## 同一时刻抽查
+
+在公网页面同时读取 `Date.now()`、页面天数/时分秒和页脚北京时间，并在 Node 侧用固定目标 `Date.UTC(2026, 11, 19, 0, 30, 0)` 独立复算。
+
+```text
+now                 = 1796541438757
+北京时间            = 2026-12-06 15:17:18
+绝对毫秒差          = 1098761243 ms
+剩余总秒数          = 1098761
+独立计算            = 12 天 17:12:41
+页面读数            = 12 天 / 17:12:41
+页脚北京时间        = 15:17:18
+match               = true
+```
+
+结果：页面读数与独立计算一致。
+
+## 开考后文案（临时副本）
+
+复制站点到 `/tmp/opencode/startedtest/`，仅把副本目标改为载入前 5 秒，生产目标未改：
+
+```text
+heading      = 已开考
+document.title = 已开考 · 2026 考研
+clock aria   = 2026 年考研已开考
+aria-live    = 2026 年考研已开考。
+day          = 0
+time         = 00:00:00
+1.5 秒后     = 0 / 00:00:00（仍为已开考，无负数）
+```
+
+**真实 2026-12-19 08:30 未等待，开考后状态为临时副本模拟，不声称已在真实开考时刻验证。**
+
+## 发布过程与边界
+
+- `git push origin main` 首次成功，未遇到凭据错误，未执行 `gh auth setup-git` / `gh auth login`。
+- 未被 Auto-review 拦截。
+- 未读取、打印、复制或回传 token、auth.json、cookies 或密钥。
+- 本文档随后单独提交，会触发一次只含文档变更的 Pages 构建；站点资源仍由 `8bf029b` 决定，上表 SHA-256 不变。
+- 真实 08:30 日切与真实开考时刻均未等待，使用临时副本模拟并在上文注明；生产目标时刻保持 `2026-12-19T08:30:00+08:00`。
