@@ -553,3 +553,212 @@ time         = 00:00:00
 - 未读取、打印、复制或回传 token、auth.json、cookies 或密钥。
 - 本文档随后单独提交，会触发一次只含文档变更的 Pages 构建；站点资源仍由 `8bf029b` 决定，上表 SHA-256 不变。
 - 真实 08:30 日切与真实开考时刻均未等待，使用临时副本模拟并在上文注明；生产目标时刻保持 `2026-12-19T08:30:00+08:00`。
+
+---
+
+## 视觉审核补丁
+
+日期：2026-12-06（北京时间）。执行环境：本机 `/workspace/kaoyan-countdown/`，以 `main` 的 `d12d800` 为起点。视觉审核对照的早期版本为 `c082139`；本轮未回退，`8bf029b` 的整秒调度、`visibilitychange` 与 `pageshow` 均保留。
+
+### 改动范围
+
+只修改 `styles.css` 三处：
+
+| 项目 | 改前 | 改后 |
+|---|---|---|
+| `.days` 天数最小字号 | `clamp(7.5rem, 16vw, 13rem)` | `clamp(8.75rem, 16vw, 13rem)` |
+| `.day-label-wrap` 与天数字的间距 | `margin-top: 8px` | `margin-top: 24px` |
+| `.live-now` 「当前北京时间」行 | `var(--ink-faint)` `#7A756C` | `var(--ink-soft)` `#B4AFA6` |
+
+未改 `index.html`、`main.js`、`favicon.svg`、`.nojekyll`。未新增演示开关、query 参数分支或外网依赖。
+
+### P2-1 走时对齐整秒
+
+现网 `main.js` 已使用 `scheduleTick()`：
+
+```js
+var delay = 1000 - (now % 1000);
+if (delay < 1) delay = 1;
+tickTimer = window.setTimeout(function () {
+  tickTimer = null;
+  render(false);
+  scheduleTick();
+}, delay + 10);
+```
+
+没有 `setInterval`，没有 250ms 轮询。公网页面用 CDP 连续观察 6 次相邻秒位变化：
+
+```text
+offsetMs（相对整秒）: 13, 13, 13, 13, 13, 13
+相邻间隔 ms:          1000, 1000, 1000, 1000, 1000
+```
+
+本地同法观察为 `+22/23ms`、间隔 `999–1001ms`（页面内用 rAF 采样，存在一帧内检测误差）。说明每次 render 都落在整秒后约 10ms 的预留余量内，且不累积漂移。
+
+### P2-2 「天」字间距
+
+`.day-label-wrap` 由 `8px` 改为 `24px`（8 的倍数，采用推荐值）。用公网截图做像素测量（取天数区域中央 80% 宽度，逐行统计与背景 `#12110F` 色差总和 > 60 的像素，取数字墨迹最后一行到「天」字墨迹第一行）：
+
+| 视口 | 天数计算字号 | CSS 盒间距 | 实际墨迹空隙 |
+|---|---|---|---|
+| 1440×900 | 208px（13rem 上限） | 24px | 52px |
+| 390×844 | 140px（8.75rem 下限） | 24px | 43px |
+| 320×568 | 140px（8.75rem 下限） | 24px | 43px |
+
+桌面 208px 下不再显得贴着「天」字；窄屏仍保持天数独大、下方留白清楚。
+
+### P2-3 页脚「当前北京时间」对比度
+
+该行文字（含 `time` 数字）统一使用已有次级色 `#B4AFA6`，朱砂色未用于该行。按 WCAG 相对亮度公式计算：
+
+```text
+线性化：c/255 <= 0.04045 ? c/12.92 : ((c/255+0.055)/1.055)^2.4
+相对亮度 L = 0.2126R + 0.7152G + 0.0722B
+对比度 = (L亮 + 0.05) / (L暗 + 0.05)
+
+背景 #12110F：L = 0.0056399
+改前 #7A756C：L = 0.1794286，对比度 4.123:1
+改后 #B4AFA6：L = 0.4311642，对比度 8.648:1
+```
+
+明显高于原先约 4.1:1，也高于 4.5:1；页脚考试时间仍为同一 `--ink-soft`，没有把 `--ink-faint` 全局提亮。朱砂仍只出现在「天」字（`.day-label`）和当前时间小点（`.live-dot`）。
+
+### P3-4 pageshow 校准
+
+`main.js` 保留：
+
+```js
+window.addEventListener("pageshow", function () {
+  render(true);
+  scheduleTick();
+});
+```
+
+公网页面验证方法：把 DOM 读数改为陈旧值（99 天、`99:90:00`、页脚 `00:00:00`），随后派发 `new PageTransitionEvent("pageshow", { persisted: true })`。同一 JS 执行回合内读数立即恢复为：
+
+```text
+12 天 / 17:01:10，页脚 15:28:49
+恢复耗时 elapsedMs = 0
+```
+
+随后重新对齐整秒，下两次变化在 `+997ms`、`+1997ms`（偏移 13ms）。这是 bfcache 恢复的模拟验证，不是真实往返缓存往返；真实 `pageshow` 监听已存在于生产代码。
+
+### P3-5 手机天数最小字号
+
+`clamp` 最小值由 `7.5rem`（120px）提高到 `8.75rem`（140px），390 与 320 均取到 140px。实测：
+
+| 视口 | scrollWidth / innerWidth | 横向溢出 | 天数容器宽 | 时分秒 |
+|---|---|---|---|---|
+| 1440×900 | 1440 / 1440 | 无 | 237.94px | 同一行 |
+| 390×844 | 390 / 390 | 无 | 160.16px | 同一行 |
+| 320×568 | 320 / 320 | 无 | 160.16px | 同一行 |
+
+320×568 下内容整体仍在首屏内（页脚底部 505.08px < 568px），标题、天数、时分秒、页脚无叠压；天数仍不补零，容器仍按 `2ch` 两位数预留。选择 140px 而非 144px，是在 320 宽度下保留 24px 页边距和上下留白后的稳妥值。
+
+### 公网、仓库与站点版本
+
+```text
+公网 URL：https://zibi666.github.io/kaoyan-countdown/
+仓库：    https://github.com/zibi666/kaoyan-countdown
+站点资源 commit：3a2f9c1bd2bc8ce9d88aa2b71bf959ca4b902251
+OpenCode 模型：opencode-go/deepseek-v4.1-flash
+```
+
+Pages 构建：
+
+```text
+status      = built
+build       = 1436806883
+commit      = 3a2f9c1bd2bc8ce9d88aa2b71bf959ca4b902251
+created_at  = 2026-12-06T07:27:49Z
+updated_at  = 2026-12-06T07:28:05Z
+duration    = 16869ms
+error       = null
+```
+
+HTTP 与 SHA-256（公网带缓存破坏参数）：
+
+```text
+/            200  text/html; charset=utf-8              2150 B
+index.html   200  text/html; charset=utf-8              2150 B
+styles.css   200  text/css; charset=utf-8               6531 B
+main.js      200  application/javascript; charset=utf-8 9183 B
+favicon.svg  200  image/svg+xml                          268 B
+.nojekyll    200  application/octet-stream                 0 B
+```
+
+| 文件 | 本地 / 公网 SHA-256 | 结果 |
+|---|---|---|
+| index.html | `80ba208cd14485bef5a862f6f9d0460eb3105593da56681f6b12d2566b57a745` | 一致 |
+| styles.css | `604bf8411ae8219f00eb99e2e1fe4a97d96890e13bacede9053f666ac3fe48ce` | 一致 |
+| main.js | `2e34f58c1218347e08cf719fdd6e05d1b1f7d6ac9c366faf6f08fd94a4a2dcbb` | 一致 |
+| favicon.svg | `7dc9dccfb68274ebdf718e3bf5a3dbb2d70062806cb34e0d1ff78650584c724f` | 一致 |
+| .nojekyll | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | 一致（空文件） |
+
+公网 `main.js` 目标仍为：
+
+```js
+var TARGET = new Date("2026-12-19T08:30:00+08:00");
+```
+
+公网代码中没有 `URLSearchParams`、`location.search/hash`、demo/preview/test 分支，没有 `Date.now() + ...` 形式的生产目标，没有 `setInterval`，没有 snow / aurora / canvas 装饰，没有外网字体 CDN 或 `@import`；`main.js`、`styles.css`、`favicon.svg` 均为相对路径。
+
+### 截图与视口检查
+
+公网页面截图（headless Chrome 156，deviceScaleFactor=1，数字动画稳定后截取）：
+
+```text
+/workspace/kaoyan-countdown-shots/live-patch-desktop.png  （1440×900）
+/workspace/kaoyan-countdown-shots/live-patch-390.png      （390×844）
+/workspace/kaoyan-countdown-shots/live-patch-320.png      （320×568）
+```
+
+同时保留本地同条件截图：
+
+```text
+/workspace/kaoyan-countdown-shots/visual-patch-desktop.png
+/workspace/kaoyan-countdown-shots/visual-patch-390.png
+/workspace/kaoyan-countdown-shots/visual-patch-320.png
+```
+
+三种视口均确认：单列垂直居中、天数独大、时分秒横排未变 2×2；标题/天数/时分秒/页脚不叠压；无横向滚动（`scrollWidth === innerWidth`）。
+
+### 同一时刻抽查
+
+公网页面 1440×900 视口读取（2026-12-06 北京时间）：
+
+```text
+Date.now()        = 1796542117452
+北京时间          = 2026-12-06 15:28:37
+目标              = 2026-12-19 08:30:00 +08:00
+剩余毫秒差        = 1098082548
+独立计算          = 12 天 17 小时 1 分 22 秒
+页面读数          = 12 天 / 17:01:22
+页脚北京时间      = 15:28:37
+```
+
+390 与 320 视口分别抽查到 `12 天 / 17:01:20`（15:28:39）与 `12 天 / 17:01:18`（15:28:41），均与独立计算一致。
+
+### 日切与「已开考」模拟
+
+生产文件未改目标。复制站点到 `/tmp/opencode/rollover/`、`/tmp/opencode/started/`，在两个临时副本的 `index.html` 中、`main.js` 之前注入**仅测试用**的 `Date.now()` 假时钟；`main.js` 的 `TARGET` 保持 `2026-12-19T08:30:00+08:00` 不变：
+
+- 日切副本假时钟从 `2026-12-18 08:29:57 +08:00` 开始：
+  - `08:29:57` → `1 天 00:00:02`
+  - `08:29:59` → `1 天 00:00:00`
+  - `08:30:00`（整秒 tick 后）→ `0 天 23:59:59`
+  - 之后按 23:59:58、23:59:57 继续，无负数。
+- 开考副本假时钟从 `2026-12-19 08:29:57 +08:00` 开始：
+  - `08:29:57` → `0 天 00:00:02`，标题「考研倒计时」
+  - `08:30:00`（整秒 tick 后）→ 标题「已开考」、`document.title = 已开考 · 2026 考研`、`body.is-started`、读数 `0 / 00:00:00`、aria-live「2026 年考研已开考。」
+  - 继续观察到 6 秒结束，读数保持全零，无负数，无「开考了，加油」。
+
+测试后重新检查生产 `main.js` 与公网 `main.js`，目标仍为 `new Date("2026-12-19T08:30:00+08:00")`，无演示开关。
+
+### 发布过程与边界
+
+- `git push origin main` 首次成功，未遇到凭据错误，未执行 `gh auth setup-git` / `gh auth login`。
+- 未被 Auto-review 拦截。
+- 未读取、打印、复制或回传 token、auth.json、cookies 或密钥。
+- 本文档单独提交后会再触发一次 Pages 构建；HTML/CSS/JS 资源 SHA-256 仍与上表一致，站点资源版本仍是 `3a2f9c1`。
+- 真实 2026-12-19 08:30 开考时刻与真实日切未等待，日切/开考为假时钟临时副本模拟，已在上述方法中注明，不声称已在真实时刻验证。
