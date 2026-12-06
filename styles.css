@@ -52,6 +52,12 @@ body {
 
 /* ── 版式 ───────────────────────────────── */
 
+/* 首次 render 写入正确读数前先隐藏数字，避免先闪「--」或 0。
+   布局仍保留，脚本执行后立即移除 is-booting。 */
+html.is-booting .clock {
+  visibility: hidden;
+}
+
 .stage {
   display: flex;
   flex-direction: column;

@@ -60,6 +60,7 @@
   var lastAriaKey = "";
   var started = false;
   var entryDone = reduceMotion.matches;
+  var tickTimer = null;
 
   if (!entryDone) {
     window.setTimeout(function () {
@@ -137,6 +138,9 @@
     removeChildrenExcept(els.days, currentDayNode);
 
     var next = makeDigit(text, "day-number is-entering");
+    // 让当前天数节点始终保留 id，过渡期间旧节点暂时让出。
+    currentDayNode.removeAttribute("id");
+    next.id = "day-value";
     next.style.animationDuration = duration + "ms";
 
     currentDayNode.classList.add("is-leaving");
@@ -145,6 +149,7 @@
 
     var previous = currentDayNode;
     currentDayNode = next;
+    els.dayValue = next;
 
     window.setTimeout(function () {
       if (previous.parentNode === els.days) els.days.removeChild(previous);
@@ -232,20 +237,53 @@
     els.bjNow.textContent = beijingTime.format(new Date(now));
   }
 
-  render();
+  function clearTick() {
+    if (tickTimer !== null) {
+      window.clearTimeout(tickTimer);
+      tickTimer = null;
+    }
+  }
 
-  window.setInterval(function () {
-    render();
-  }, 250);
+  /* 对齐到下一整秒之后再更新，留极小余量确保已经跨过秒边界。 */
+  function scheduleTick() {
+    clearTick();
+    var now = Date.now();
+    var delay = 1000 - (now % 1000);
+    if (delay < 1) delay = 1;
+    tickTimer = window.setTimeout(function () {
+      tickTimer = null;
+      render(false);
+      scheduleTick();
+    }, delay + 10);
+  }
+
+  // 首次 render 用即时模式：在入场动画开始前写入正确剩余，不播放数位动画。
+  render(true);
+  // 数字已就位，移除首帧占位保护，随后由 CSS 做淡入上移。
+  document.documentElement.classList.remove("is-booting");
+  scheduleTick();
 
   document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      // 后台不再保留过期计时器，回前台时重新按 Date.now() 对齐。
+      clearTick();
+      return;
+    }
     // 回到页面时直接显示正确值，不补播一长串数位动画。
-    if (!document.hidden) render(true);
+    render(true);
+    scheduleTick();
+  });
+
+  // 往返缓存（bfcache）或从后台恢复时同样立即校准。
+  window.addEventListener("pageshow", function () {
+    render(true);
+    scheduleTick();
   });
 
   if (reduceMotion.addEventListener) {
     reduceMotion.addEventListener("change", function () {
       render(true);
+      scheduleTick();
     });
   }
 })();
