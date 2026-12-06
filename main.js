@@ -10,20 +10,44 @@
   // 2026-12-19 08:30:00 北京时间（UTC+8）。
   // 这里必须保留 +08:00；不能写成不带偏移的本地时间字符串。
   var TARGET = new Date("2026-12-19T08:30:00+08:00");
+  var TARGET_MS = TARGET.getTime();
+  var TICK_MS = 280;
+  var DAY_TICK_MS = 600;
+
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   var els = {
-    days: document.getElementById("days"),
-    hours: document.getElementById("hours"),
-    minutes: document.getElementById("minutes"),
-    seconds: document.getElementById("seconds"),
-    lede: document.getElementById("lede"),
+    heading: document.getElementById("heading"),
     clock: document.getElementById("clock"),
+    days: document.getElementById("days"),
+    dayValue: document.getElementById("day-value"),
+    dayLabel: document.getElementById("day-label"),
+    time: document.getElementById("time"),
     bjNow: document.getElementById("bj-now"),
-    srStatus: document.getElementById("sr-status"),
-    liveDot: document.querySelector(".live-dot")
+    srStatus: document.getElementById("sr-status")
   };
 
-  var beijingTime = new Intl.DateTimeFormat("zh-CN", {
+  var slotNames = ["h0", "h1", "m0", "m1", "s0", "s1"];
+  var slots = {};
+
+  slotNames.forEach(function (name) {
+    var slot = document.querySelector('[data-slot="' + name + '"]');
+    if (!slot) return;
+    slots[name] = slot;
+    var digit = document.createElement("span");
+    digit.className = "digit";
+    digit.textContent = "";
+    slot.appendChild(digit);
+  });
+
+  // 去掉模板换行产生的空白文本节点，让时分秒读数为连续文本。
+  Array.prototype.slice.call(els.time.childNodes).forEach(function (node) {
+    if (node.nodeType === 3 && !node.textContent.trim()) {
+      els.time.removeChild(node);
+    }
+  });
+
+  var beijingTime = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Shanghai",
     hourCycle: "h23",
     hour: "2-digit",
@@ -31,16 +55,140 @@
     second: "2-digit"
   });
 
-  var lastMinuteKey = "";
+  var currentDayNode = els.dayValue;
+  var lastDays = null;
+  var lastAriaKey = "";
   var started = false;
+  var entryDone = reduceMotion.matches;
+
+  if (!entryDone) {
+    window.setTimeout(function () {
+      entryDone = true;
+    }, 900);
+  }
 
   function pad2(n) {
     return n < 10 ? "0" + n : String(n);
   }
 
-  function setText(el, text) {
-    if (el && el.textContent !== text) {
-      el.textContent = text;
+  function makeDigit(text, className) {
+    var node = document.createElement("span");
+    node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  function removeChildrenExcept(parent, keep) {
+    Array.prototype.slice.call(parent.children).forEach(function (node) {
+      if (node !== keep) parent.removeChild(node);
+    });
+  }
+
+  /* 单个数字槽：只替换发生变化的那一位，旧数向上、新数自下进入。 */
+  function setSlot(slot, text, duration) {
+    if (!slot) return;
+
+    var current = slot.querySelector(".digit:not(.is-leaving)");
+    if (!current) {
+      current = makeDigit("", "digit");
+      slot.appendChild(current);
+    }
+
+    if (current.textContent === text) return;
+
+    if (!duration || reduceMotion.matches) {
+      removeChildrenExcept(slot, current);
+      current.textContent = text;
+      current.classList.remove("is-entering", "is-leaving");
+      current.style.animationDuration = "";
+      return;
+    }
+
+    removeChildrenExcept(slot, current);
+
+    var next = makeDigit(text, "digit is-entering");
+    next.style.animationDuration = duration + "ms";
+
+    current.classList.add("is-leaving");
+    current.style.animationDuration = duration + "ms";
+    slot.appendChild(next);
+
+    var previous = current;
+    window.setTimeout(function () {
+      if (previous.parentNode === slot) slot.removeChild(previous);
+      next.classList.remove("is-entering");
+      next.style.animationDuration = "";
+    }, duration + 20);
+  }
+
+  /* 天数整块做 600ms 的遮罩替换。 */
+  function setDays(value, duration) {
+    var text = String(value);
+    if (currentDayNode.textContent === text) return;
+
+    if (!duration || reduceMotion.matches) {
+      removeChildrenExcept(els.days, currentDayNode);
+      currentDayNode.textContent = text;
+      currentDayNode.classList.remove("is-entering", "is-leaving");
+      currentDayNode.style.animationDuration = "";
+      return;
+    }
+
+    removeChildrenExcept(els.days, currentDayNode);
+
+    var next = makeDigit(text, "day-number is-entering");
+    next.style.animationDuration = duration + "ms";
+
+    currentDayNode.classList.add("is-leaving");
+    currentDayNode.style.animationDuration = duration + "ms";
+    els.days.appendChild(next);
+
+    var previous = currentDayNode;
+    currentDayNode = next;
+
+    window.setTimeout(function () {
+      if (previous.parentNode === els.days) els.days.removeChild(previous);
+      next.classList.remove("is-entering");
+      next.style.animationDuration = "";
+    }, duration + 20);
+  }
+
+  function setTimeDigits(hours, minutes, seconds, animate) {
+    var h = pad2(hours);
+    var m = pad2(minutes);
+    var s = pad2(seconds);
+    var duration = animate ? TICK_MS : 0;
+
+    setSlot(slots.h0, h.charAt(0), duration);
+    setSlot(slots.h1, h.charAt(1), duration);
+    setSlot(slots.m0, m.charAt(0), duration);
+    setSlot(slots.m1, m.charAt(1), duration);
+    setSlot(slots.s0, s.charAt(0), duration);
+    setSlot(slots.s1, s.charAt(1), duration);
+  }
+
+  function sinkDayLabel() {
+    if (reduceMotion.matches || !els.dayLabel) return;
+    els.dayLabel.classList.remove("is-sinking");
+    // 强制重排，保证相邻两次日切都能重新播放
+    void els.dayLabel.offsetWidth;
+    els.dayLabel.classList.add("is-sinking");
+    window.setTimeout(function () {
+      els.dayLabel.classList.remove("is-sinking");
+    }, DAY_TICK_MS + 20);
+  }
+
+  /* 读屏只在小时变化和日切时更新，不逐秒播报。 */
+  function updateAria(days, hours, isStarted) {
+    var key = isStarted ? "started" : days + ":" + hours;
+    if (key === lastAriaKey) return;
+    lastAriaKey = key;
+
+    if (isStarted) {
+      els.srStatus.textContent = "2026 年考研已开考。";
+    } else {
+      els.srStatus.textContent =
+        "距离 2026 年考研开考还有 " + days + " 天 " + hours + " 小时。";
     }
   }
 
@@ -48,155 +196,56 @@
     if (started) return;
     started = true;
     document.body.classList.add("is-started");
-    setText(els.lede, "开考了，加油");
-    document.title = "考研已开考 · 加油";
-    if (els.clock) {
-      els.clock.setAttribute("aria-label", "2026 年考研已开考");
-    }
-    if (els.liveDot) {
-      els.liveDot.style.animation = "none";
-    }
+    els.heading.textContent = "已开考";
+    document.title = "已开考 · 2026 考研";
+    els.clock.setAttribute("aria-label", "2026 年考研已开考");
+    updateAria(0, 0, true);
   }
 
-  function render() {
+  function render(instant) {
     var now = Date.now();
-    var diff = TARGET.getTime() - now;
+    var diff = TARGET_MS - now;
+    var isStarted = diff <= 0;
 
-    if (diff <= 0) {
-      markStarted();
-      setText(els.days, "00");
-      setText(els.hours, "00");
-      setText(els.minutes, "00");
-      setText(els.seconds, "00");
-      setText(els.srStatus, "2026 年考研已开考，加油。");
-    } else {
-      // 向下取整到整秒：剩余不足 1 秒时显示 1 秒，到点后归零。
-      var total = Math.floor(diff / 1000);
-      var days = Math.floor(total / 86400);
-      var hours = Math.floor((total % 86400) / 3600);
-      var minutes = Math.floor((total % 3600) / 60);
-      var seconds = total % 60;
+    // 到期后一律按 0 处理，绝不出现负数。
+    var total = isStarted ? 0 : Math.floor(diff / 1000);
+    if (total < 0) total = 0;
 
-      setText(els.days, pad2(days));
-      setText(els.hours, pad2(hours));
-      setText(els.minutes, pad2(minutes));
-      setText(els.seconds, pad2(seconds));
+    // 用剩余总秒数取整到天：每天北京时间 08:30 自然减一。
+    var days = Math.floor(total / 86400);
+    var hours = Math.floor((total % 86400) / 3600);
+    var minutes = Math.floor((total % 3600) / 60);
+    var seconds = total % 60;
 
-      var minuteKey = days + ":" + hours + ":" + minutes;
-      if (minuteKey !== lastMinuteKey) {
-        lastMinuteKey = minuteKey;
-        setText(
-          els.srStatus,
-          "距离 2026 年考研开考还有 " +
-            days + " 天 " + hours + " 小时 " + minutes + " 分钟。"
-        );
-      }
-    }
+    var animate =
+      !instant && entryDone && !document.hidden && !reduceMotion.matches;
+    var dayDecreased = lastDays !== null && days < lastDays;
 
-    setText(els.bjNow, beijingTime.format(new Date(now)));
+    if (isStarted) markStarted();
+
+    setDays(days, animate && dayDecreased ? DAY_TICK_MS : 0);
+    if (dayDecreased && animate) sinkDayLabel();
+    setTimeDigits(hours, minutes, seconds, animate);
+
+    lastDays = days;
+    updateAria(days, hours, isStarted);
+    els.bjNow.textContent = beijingTime.format(new Date(now));
   }
 
   render();
-  window.setInterval(render, 250);
+
+  window.setInterval(function () {
+    render();
+  }, 250);
+
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) render();
+    // 回到页面时直接显示正确值，不补播一长串数位动画。
+    if (!document.hidden) render(true);
   });
 
-  /* ── 飘雪：极慢、极淡，不干扰读数 ──────── */
-
-  (function snow() {
-    var canvas = document.getElementById("snow");
-    if (!canvas || !canvas.getContext) return;
-
-    var ctx = canvas.getContext("2d");
-    var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var dpr = 1;
-    var width = 0;
-    var height = 0;
-    var flakes = [];
-    var rafId = 0;
-    var lastTime = 0;
-
-    function makeFlake(randomY) {
-      return {
-        x: Math.random() * width,
-        y: randomY ? Math.random() * height : -6,
-        r: 0.5 + Math.random() * 1.55,
-        speed: 7 + Math.random() * 17,
-        drift: 4 + Math.random() * 11,
-        phase: Math.random() * Math.PI * 2,
-        alpha: 0.12 + Math.random() * 0.3
-      };
-    }
-
-    function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
-
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      canvas.style.width = width + "px";
-      canvas.style.height = height + "px";
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      var count = Math.min(110, Math.max(38, Math.round((width * height) / 16000)));
-      flakes = [];
-      for (var i = 0; i < count; i++) {
-        flakes.push(makeFlake(true));
-      }
-
-      drawStatic();
-    }
-
-    function paint(time) {
-      ctx.clearRect(0, 0, width, height);
-      for (var i = 0; i < flakes.length; i++) {
-        var f = flakes[i];
-        var x = f.x + Math.sin(time * 0.00016 + f.phase) * f.drift;
-        ctx.beginPath();
-        ctx.arc(x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(219, 235, 255, " + f.alpha + ")";
-        ctx.fill();
-      }
-    }
-
-    function drawStatic() {
-      paint(0);
-    }
-
-    function frame(time) {
-      var delta = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0.016;
-      lastTime = time;
-
-      for (var i = 0; i < flakes.length; i++) {
-        var f = flakes[i];
-        f.y += f.speed * delta;
-        f.x += Math.sin(time * 0.0002 + f.phase) * 2.2 * delta;
-        if (f.y > height + 6) {
-          f.y = -6;
-          f.x = Math.random() * width;
-        }
-      }
-
-      paint(time);
-      rafId = window.requestAnimationFrame(frame);
-    }
-
-    resize();
-    window.addEventListener("resize", resize);
-
-    if (!reduceMotion) {
-      rafId = window.requestAnimationFrame(frame);
-    }
-
-    document.addEventListener("visibilitychange", function () {
-      if (document.hidden) {
-        window.cancelAnimationFrame(rafId);
-      } else if (!reduceMotion) {
-        lastTime = 0;
-        rafId = window.requestAnimationFrame(frame);
-      }
+  if (reduceMotion.addEventListener) {
+    reduceMotion.addEventListener("change", function () {
+      render(true);
     });
-  })();
+  }
 })();

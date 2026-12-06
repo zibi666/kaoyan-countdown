@@ -1,7 +1,9 @@
-# 考研倒计时 · 2026
+# 考研倒计时 · 2026「静笃」
 
-一个纯静态的考研倒计时页面，以北京时间（Asia/Shanghai，UTC+8）为准。
+纯静态的 2026 年考研倒计时页面，以北京时间（Asia/Shanghai，UTC+8）的绝对时刻计算，与访客本地时区无关。
 
 - 目标时刻：`2026-12-19T08:30:00+08:00`
-- 无构建步骤，无外网依赖，直接部署于 GitHub Pages
-- 公网地址：https://zibi666.github.io/kaoyan-countdown/
+- 单列版式：宋体标题、天数独大、时分秒横排，桌面与手机一致
+- 数位遮罩替换动效，日切 600ms 过渡，尊重 `prefers-reduced-motion`
+- 无构建步骤、无框架、无外网字体或 CDN
+- 公网地址：<https://zibi666.github.io/kaoyan-countdown/>
