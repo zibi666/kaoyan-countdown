@@ -93,7 +93,7 @@ html.is-booting .clock {
   height: 1em;
   overflow: hidden;
   color: var(--ink);
-  font-size: clamp(8.75rem, 16vw, 13rem);
+  font-size: clamp(9rem, 16vw, 13rem);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
