@@ -31,7 +31,6 @@
     second: "2-digit"
   });
 
-  var lastRendered = null;
   var lastMinuteKey = "";
   var started = false;
 
@@ -82,14 +81,6 @@
       setText(els.hours, pad2(hours));
       setText(els.minutes, pad2(minutes));
       setText(els.seconds, pad2(seconds));
-
-      if (seconds !== lastRendered && els.seconds) {
-        els.seconds.classList.remove("tick");
-        // 强制重排，让每秒的微弱呼吸动画重新播放
-        void els.seconds.offsetWidth;
-        els.seconds.classList.add("tick");
-      }
-      lastRendered = seconds;
 
       var minuteKey = days + ":" + hours + ":" + minutes;
       if (minuteKey !== lastMinuteKey) {
