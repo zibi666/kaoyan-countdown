@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05080f">
+  <meta name="description" content="2026 年考研倒计时，以北京时间（UTC+8）计算，距离 2026 年 12 月 19 日 08:30 开考还有多久。">
+  <title>考研倒计时 · 2026</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <div class="aurora" aria-hidden="true"></div>
+
+  <main class="stage">
+    <header class="masthead">
+      <span class="rule" aria-hidden="true"></span>
+      <p class="eyebrow">2026 · 全国硕士研究生招生考试</p>
+      <h1>考研倒计时</h1>
+      <p class="lede" id="lede">距离 2026 年考研开考还有</p>
+    </header>
+
+    <section class="clock" id="clock" aria-label="距离 2026 年考研开考的时间">
+      <div class="unit">
+        <span class="value" id="days" aria-hidden="true">--</span>
+        <span class="label">天</span>
+      </div>
+      <div class="unit">
+        <span class="value" id="hours" aria-hidden="true">--</span>
+        <span class="label">时</span>
+      </div>
+      <div class="unit">
+        <span class="value" id="minutes" aria-hidden="true">--</span>
+        <span class="label">分</span>
+      </div>
+      <div class="unit">
+        <span class="value" id="seconds" aria-hidden="true">--</span>
+        <span class="label">秒</span>
+      </div>
+    </section>
+
+    <p class="target">
+      <span>2026 年 12 月 19 日 08:30</span>
+      <span class="dot" aria-hidden="true"></span>
+      <span>北京时间 UTC+8</span>
+    </p>
+
+    <footer class="colophon">
+      <p>倒计时以北京时间（Asia/Shanghai，UTC+8）的绝对时刻计算，与访客所在时区无关。</p>
+      <p class="iso">2026-12-19T08:30:00+08:00</p>
+      <p class="now">
+        <span class="live-dot" aria-hidden="true"></span>
+        当前北京时间 <time id="bj-now">--:--:--</time>
+      </p>
+    </footer>
+
+    <p class="sr-only" id="sr-status" aria-live="polite"></p>
+  </main>
+
+  <script src="./main.js"></script>
+</body>
+</html>

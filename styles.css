@@ -1,0 +1,500 @@
+/* ─────────────────────────────────────────────
+   考研倒计时 · 2026
+   冬夜 / 冷蓝 / 细排数字
+   ───────────────────────────────────────────── */
+
+:root {
+  --ink: #eaf2fb;
+  --ink-soft: #c3d2e3;
+  --muted: #8fa2b8;
+  --muted-deep: #7b8da3;
+  --line: rgba(156, 184, 216, 0.14);
+  --line-strong: rgba(170, 200, 235, 0.24);
+  --glow: rgba(116, 166, 232, 0.22);
+
+  --font-sans: "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", sans-serif;
+  --font-serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC",
+    "Source Han Serif CN", "SimSun", serif;
+  --font-mono: "SFMono-Regular", "SF Mono", "JetBrains Mono", "Cascadia Mono",
+    Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: #05080f;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow-x: hidden;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: #05080f;
+  background-image:
+    radial-gradient(circle at 14% 21%, rgba(222, 236, 255, 0.4) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 78% 12%, rgba(222, 236, 255, 0.28) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 88% 36%, rgba(210, 230, 255, 0.22) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 32% 72%, rgba(210, 230, 255, 0.18) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 62% 84%, rgba(222, 236, 255, 0.22) 0 1px, transparent 1.5px),
+    radial-gradient(115% 78% at 50% -12%, rgba(60, 101, 160, 0.3), transparent 62%),
+    radial-gradient(75% 55% at 84% 16%, rgba(42, 83, 137, 0.16), transparent 68%),
+    radial-gradient(70% 52% at 12% 80%, rgba(31, 64, 107, 0.15), transparent 72%),
+    linear-gradient(180deg, #060a12 0%, #05080f 56%, #04060c 100%);
+  background-attachment: fixed;
+}
+
+/* 极淡的胶片颗粒，避免大面积渐变出现色带 */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.035;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+::selection {
+  background: rgba(120, 170, 235, 0.28);
+  color: #fff;
+}
+
+#snow {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+.aurora {
+  position: fixed;
+  top: -34vw;
+  left: 50%;
+  z-index: 0;
+  width: 88vw;
+  height: 88vw;
+  max-width: 1080px;
+  max-height: 1080px;
+  pointer-events: none;
+  transform: translateX(-50%);
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(92, 143, 209, 0.17) 0%,
+    rgba(64, 108, 168, 0.08) 38%,
+    rgba(40, 76, 128, 0.03) 58%,
+    transparent 70%
+  );
+  filter: blur(38px);
+  animation: aurora-drift 24s ease-in-out infinite alternate;
+}
+
+/* ── 版式 ───────────────────────────────── */
+
+.stage {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: clamp(2.8rem, 7vh, 5.5rem) clamp(1.15rem, 5vw, 3rem);
+  text-align: center;
+}
+
+.masthead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.rule {
+  display: block;
+  width: 1px;
+  height: clamp(30px, 5vh, 46px);
+  margin-bottom: clamp(1.2rem, 2.6vh, 1.8rem);
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(174, 205, 240, 0.55) 55%,
+    rgba(174, 205, 240, 0.12)
+  );
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(0.62rem, 1.15vw, 0.72rem);
+  font-weight: 400;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  line-height: 1.7;
+}
+
+h1 {
+  margin: clamp(0.85rem, 2vh, 1.15rem) 0 0;
+  color: #eef5fd;
+  font-family: var(--font-serif);
+  font-size: clamp(1.65rem, 3.2vw, 2.55rem);
+  font-weight: 400;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  line-height: 1.35;
+  text-shadow: 0 0 48px rgba(150, 190, 240, 0.16);
+}
+
+.lede {
+  margin: clamp(0.8rem, 1.8vh, 1.1rem) 0 0;
+  color: var(--ink-soft);
+  font-size: clamp(0.92rem, 1.6vw, 1.08rem);
+  font-weight: 300;
+  letter-spacing: 0.18em;
+  text-indent: 0.18em;
+  line-height: 1.8;
+}
+
+/* ── 倒计时 ─────────────────────────────── */
+
+.clock {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(1.15rem, 5.2vw, 4.6rem);
+  width: min(100%, 60rem);
+  margin-top: clamp(2rem, 4.6vh, 3.2rem);
+  padding-bottom: clamp(1.4rem, 3vh, 2.2rem);
+  border-bottom: 1px solid var(--line);
+}
+
+.unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(0.7rem, 1.6vh, 1rem);
+}
+
+.unit::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(174, 205, 240, 0.42),
+    transparent
+  );
+}
+
+.value {
+  display: block;
+  /* 上下留出背景绘制区，避免 background-clip: text 把字形顶部裁掉 */
+  padding: 0.12em 0.02em 0.04em;
+  color: transparent;
+  font-family: var(--font-sans);
+  font-size: clamp(3.9rem, 12.4vw, 9.4rem);
+  font-weight: 200;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  letter-spacing: -0.055em;
+  line-height: 0.95;
+  background-image: linear-gradient(
+    176deg,
+    #fbfdff 0%,
+    #e7f1fd 38%,
+    #c3d9f2 68%,
+    #9dbade 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 34px rgba(118, 168, 235, 0.14));
+  will-change: opacity, transform;
+}
+
+.value.tick {
+  animation: digit-tick 0.42s ease-out;
+}
+
+.label {
+  color: var(--muted);
+  font-size: clamp(0.64rem, 1.3vw, 0.76rem);
+  font-weight: 400;
+  letter-spacing: 0.44em;
+  text-indent: 0.44em;
+  line-height: 1;
+}
+
+/* ── 目标时刻 ───────────────────────────── */
+
+.target {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  margin: clamp(1.5rem, 3.4vh, 2.2rem) 0 0;
+  padding: 0.62em 1.15em;
+  color: #aebfd3;
+  font-family: var(--font-mono);
+  font-size: clamp(0.68rem, 1.35vw, 0.78rem);
+  font-weight: 400;
+  letter-spacing: 0.055em;
+  line-height: 1.6;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(120, 160, 215, 0.05);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.target .dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(170, 200, 235, 0.55);
+}
+
+/* ── 页脚 ───────────────────────────────── */
+
+.colophon {
+  margin-top: clamp(1.8rem, 4.5vh, 2.8rem);
+  color: var(--muted-deep);
+  font-size: clamp(0.64rem, 1.15vw, 0.71rem);
+  font-weight: 300;
+  letter-spacing: 0.035em;
+  line-height: 1.95;
+}
+
+.colophon p {
+  margin: 0;
+}
+
+.colophon p:first-child {
+  max-width: 34rem;
+}
+
+.now {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  margin-top: 0.55rem !important;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+
+.iso {
+  margin-top: 0.25rem !important;
+  color: #72869e;
+  font-family: var(--font-mono);
+  font-size: 0.94em;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.now time {
+  color: #a9bdd4;
+}
+
+.live-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #9ac7ff;
+  box-shadow: 0 0 10px rgba(130, 186, 255, 0.85);
+  animation: live-breathe 3.4s ease-in-out infinite;
+}
+
+/* 开考后 */
+body.is-started .clock {
+  opacity: 0.58;
+  filter: saturate(0.55);
+}
+
+body.is-started .lede {
+  color: #f4f9ff;
+  font-size: clamp(1.05rem, 2.1vw, 1.35rem);
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+}
+
+/* ── 无障碍 ─────────────────────────────── */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── 动画 ───────────────────────────────── */
+
+@keyframes aurora-drift {
+  from {
+    transform: translate(-50%, 0) scale(1);
+    opacity: 0.72;
+  }
+  to {
+    transform: translate(-46%, 3.5%) scale(1.07);
+    opacity: 1;
+  }
+}
+
+@keyframes live-breathe {
+  0%,
+  100% {
+    opacity: 0.4;
+    box-shadow: 0 0 4px rgba(130, 186, 255, 0.35);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 12px rgba(130, 186, 255, 0.9);
+  }
+}
+
+@keyframes digit-tick {
+  from {
+    opacity: 0.72;
+    transform: translateY(0.025em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── 窄屏：2×2，数字保持大而清楚 ────────── */
+
+@media (max-width: 760px) {
+  .clock {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(1.5rem, 5.5vw, 2.3rem) 0;
+    width: min(100%, 26rem);
+    margin-top: clamp(2.2rem, 5vh, 3rem);
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .unit {
+    gap: 0.85rem;
+  }
+
+  .unit::before {
+    width: 14px;
+  }
+
+  .value {
+    font-size: clamp(3.5rem, 17.5vw, 5.6rem);
+  }
+
+  .label {
+    font-size: 0.68rem;
+  }
+
+  .target {
+    margin-top: clamp(2rem, 4.5vh, 2.8rem);
+  }
+
+  .colophon {
+    max-width: 24rem;
+    line-height: 1.9;
+  }
+}
+
+@media (max-width: 380px) {
+  .value {
+    font-size: clamp(3.2rem, 17vw, 4.7rem);
+  }
+
+  h1 {
+    letter-spacing: 0.3em;
+    text-indent: 0.3em;
+  }
+
+  .eyebrow {
+    letter-spacing: 0.22em;
+    text-indent: 0.22em;
+  }
+
+  .target {
+    padding: 0.6em 0.95em;
+    letter-spacing: 0.02em;
+  }
+
+  .target .dot {
+    display: none;
+  }
+}
+
+/* 横屏矮窗口 */
+@media (min-width: 761px) and (max-height: 680px) {
+  .stage {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+  }
+
+  .rule {
+    height: 24px;
+    margin-bottom: 1rem;
+  }
+
+  .clock {
+    margin-top: 1.4rem;
+    padding-bottom: 1.2rem;
+  }
+
+  .value {
+    font-size: clamp(3.2rem, 8.5vw, 6rem);
+  }
+
+  .target {
+    margin-top: 1.2rem;
+  }
+
+  .colophon {
+    margin-top: 1.2rem;
+  }
+}
+
+/* ── 减少动态效果 ───────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .aurora {
+    animation: none;
+  }
+}
