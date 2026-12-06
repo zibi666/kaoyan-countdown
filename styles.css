@@ -93,7 +93,7 @@ html.is-booting .clock {
   height: 1em;
   overflow: hidden;
   color: var(--ink);
-  font-size: clamp(7.5rem, 16vw, 13rem);
+  font-size: clamp(8.75rem, 16vw, 13rem);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
@@ -111,7 +111,7 @@ html.is-booting .clock {
 
 .day-label-wrap {
   display: block;
-  margin-top: 8px;
+  margin-top: 24px;
   line-height: 1;
 }
 
@@ -187,7 +187,7 @@ html.is-booting .clock {
   justify-content: center;
   gap: 8px;
   margin-top: 8px !important;
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
